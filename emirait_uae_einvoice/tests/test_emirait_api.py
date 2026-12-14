@@ -4,6 +4,7 @@ Tests of the Frappe-free API client and helpers. Run without a bench, from the r
 
     python -m unittest emirait_uae_einvoice.tests.test_emirait_api
 """
+
 import json
 import unittest
 
@@ -56,18 +57,26 @@ class TestHelpers(unittest.TestCase):
 		self.assertLessEqual(len(changed), 100)  # the gateway cuts longer keys
 
 	def test_units_choices_and_empty_values(self):
-		self.assertEqual([api.unit_code(u) for u in ("Nos", "Kg", "Hour", "Box", "Pallet", None)],
-						 ["C62", "KGM", "HUR", "XBX", "C62", "C62"])
+		self.assertEqual(
+			[api.unit_code(u) for u in ("Nos", "Kg", "Hour", "Box", "Pallet", None)],
+			["C62", "KGM", "HUR", "XBX", "C62", "C62"],
+		)
 		self.assertEqual(api.code_of(api.select_value(api.CREDIT_REASONS, "VD")), "VD")
 		self.assertIsNone(api.code_of(""))
-		self.assertEqual(api.clean({"a": 0, "b": "", "c": None, "d": {"e": ""}, "f": [{"g": 0.0, "h": None}]}),
-						 {"a": 0, "f": [{"g": 0.0}]})
+		self.assertEqual(
+			api.clean({"a": 0, "b": "", "c": None, "d": {"e": ""}, "f": [{"g": 0.0, "h": None}]}),
+			{"a": 0, "f": [{"g": 0.0}]},
+		)
 
 
 class TestClient(unittest.TestCase):
 	def test_sends_the_key_user_agent_and_idempotency_key(self):
-		session = FakeSession(FakeResponse(201, {"ok": True, "code": "SUBMITTED", "message": "queued", "data": {"uuid": "u-1"}}))
-		client = api.EmiraitClient("eim_test_" + "a" * 40, base_url="https://api.test/", erp_version="16.0", session=session)
+		session = FakeSession(
+			FakeResponse(201, {"ok": True, "code": "SUBMITTED", "message": "queued", "data": {"uuid": "u-1"}})
+		)
+		client = api.EmiraitClient(
+			"eim_test_" + "a" * 40, base_url="https://api.test/", erp_version="16.0", session=session
+		)
 
 		res = client.send({"number": "INV/1"}, "erpnext-k-1")
 
@@ -82,11 +91,20 @@ class TestClient(unittest.TestCase):
 		self.assertEqual(client.environment, "sandbox")
 
 	def test_lists_field_errors_and_validation_rules(self):
-		session = FakeSession(FakeResponse(422, {
-			"ok": False, "code": "INVALID_FIELDS", "message": "2 fields are missing or wrong.",
-			"data": {"errors": {"seller.address.emirate": ["The seller's emirate must be one of AUH, DXB."]},
-					 "validation_results": [{"flag": "fatal", "text": "[ibr-127-ae]-Due date missing"}]},
-		}))
+		session = FakeSession(
+			FakeResponse(
+				422,
+				{
+					"ok": False,
+					"code": "INVALID_FIELDS",
+					"message": "2 fields are missing or wrong.",
+					"data": {
+						"errors": {"seller.address.emirate": ["The seller's emirate must be one of AUH, DXB."]},
+						"validation_results": [{"flag": "fatal", "text": "[ibr-127-ae]-Due date missing"}],
+					},
+				},
+			)
+		)
 		res = api.EmiraitClient("eim_test_x", session=session).validate({})
 
 		self.assertFalse(res.ok)
@@ -95,16 +113,22 @@ class TestClient(unittest.TestCase):
 		self.assertIn("[ibr-127-ae]-Due date missing", res.explain())
 
 	def test_account_problems_get_a_plain_message(self):
-		session = FakeSession(FakeResponse(402, {"ok": False, "code": "SUBSCRIPTION_REQUIRED", "message": "raw", "data": {}}))
+		session = FakeSession(
+			FakeResponse(402, {"ok": False, "code": "SUBSCRIPTION_REQUIRED", "message": "raw", "data": {}})
+		)
 		res = api.EmiraitClient("eim_live_x", session=session).send({}, "k")
 		self.assertIn("sandbox", res.explain())
 
 	def test_network_errors_and_outages_are_retried_later(self):
-		down = api.EmiraitClient("eim_test_x", session=FakeSession(error=api.requests.ConnectionError("refused"))).account()
+		down = api.EmiraitClient(
+			"eim_test_x", session=FakeSession(error=api.requests.ConnectionError("refused"))
+		).account()
 		self.assertEqual(down.code, "NETWORK_ERROR")
 		self.assertTrue(down.retryable)
 
-		busy = api.EmiraitClient("eim_test_x", session=FakeSession(FakeResponse(503, {"ok": False, "code": "MAINTENANCE"}))).account()
+		busy = api.EmiraitClient(
+			"eim_test_x", session=FakeSession(FakeResponse(503, {"ok": False, "code": "MAINTENANCE"}))
+		).account()
 		self.assertTrue(busy.retryable)
 
 		html = api.EmiraitClient("eim_test_x", session=FakeSession(FakeResponse(502, ValueError("not json")))).account()

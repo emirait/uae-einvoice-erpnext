@@ -324,7 +324,7 @@ def _check_sendable(doc):
 
 
 @frappe.whitelist(methods=["POST"])
-def validate_invoice(name):
+def validate_invoice(name: str) -> dict:
 	doc = _get(name, "read")
 	_check_sendable(doc)
 	res = get_client().validate(build_payload(doc))
@@ -332,7 +332,7 @@ def validate_invoice(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def send_invoice(name):
+def send_invoice(name: str) -> dict:
 	doc = _get(name, "submit")
 	_check_sendable(doc)
 	send(doc)
@@ -340,7 +340,7 @@ def send_invoice(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def send_invoices(names):
+def send_invoices(names: str | list[str]) -> dict:
 	"""The list view's bulk action: queues what can be sent, and says why for the rest."""
 	names = json.loads(names) if isinstance(names, str) else names
 	queued, skipped = 0, []
@@ -356,7 +356,7 @@ def send_invoices(names):
 
 
 @frappe.whitelist(methods=["POST"])
-def refresh_status(name):
+def refresh_status(name: str) -> dict:
 	doc = _get(name, "read")
 	if doc.emirait_uuid:
 		res = poll(doc)
@@ -366,7 +366,7 @@ def refresh_status(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def document_link(name, kind="pdf"):
+def document_link(name: str, kind: str = "pdf") -> dict:
 	"""A fresh link to the e-invoice PDF or compliance record. Not stored: the links are temporary."""
 	doc = _get(name, "read")
 	if not doc.emirait_uuid:

@@ -24,5 +24,9 @@ erpnext = ">=15.0.0,<17.0.0"
 line-length = 120
 target-version = "py310"
 
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501", "W191"]
+
 [tool.ruff.format]
 indent-style = "tab"

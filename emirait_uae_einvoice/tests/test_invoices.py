@@ -13,7 +13,13 @@ import frappe
 from frappe.utils import add_days, add_to_date, flt, now_datetime, today
 
 from emirait_uae_einvoice import received, sales_invoice
-from emirait_uae_einvoice.emirait_api import CREDIT_REASONS, EXEMPTION_CODES, EmiraitClient, EmiraitResponse, select_value
+from emirait_uae_einvoice.emirait_api import (
+	CREDIT_REASONS,
+	EXEMPTION_CODES,
+	EmiraitClient,
+	EmiraitResponse,
+	select_value,
+)
 
 try:
 	from frappe.tests import IntegrationTestCase as TestCase

@@ -1,0 +1,69 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff semgrep
+      - run: ruff check .
+      - run: git clone --depth 1 https://github.com/frappe/semgrep-rules.git "$RUNNER_TEMP/frappe-rules"
+      - run: semgrep scan --error --metrics=off --config "$RUNNER_TEMP/frappe-rules/rules" .
+
+  tests:
+    name: ERPNext ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [15, 16]
+    steps:
+      - uses: actions/checkout@v4
+
+      # The official ERPNext image, with this app mounted. The EmiraIT API is mocked: no key is needed.
+      - name: Start ERPNext ${{ matrix.version }}
+        run: |
+          chmod -R a+rwX .
+          docker network create eim
+          docker run -d --name db --network eim -e MYSQL_ROOT_PASSWORD=root mariadb:10.11 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake \
+            --innodb-flush-log-at-trx-commit=0
+          docker run -d --name redis --network eim redis:alpine
+          docker run -d --name bench --network eim -w /home/frappe/frappe-bench \
+            -v "$PWD:/home/frappe/frappe-bench/apps/emirait_uae_einvoice" \
+            --entrypoint sleep frappe/erpnext:v${{ matrix.version }} infinity
+          for i in $(seq 1 60); do docker exec db mariadb -uroot -proot -e "select 1" >/dev/null 2>&1 && break; sleep 2; done
+
+      - name: Install the app on a new site
+        run: |
+          docker exec bench bash -ec '
+            printf "[client]\nskip-ssl\n" > ~/.my.cnf
+            bench set-config -g db_host db
+            for q in cache queue socketio; do bench set-config -g redis_$q redis://redis:6379; done
+            [ ! -e assets ] || [ -e sites/assets ] || ln -s ../assets sites/assets
+            ls -1 apps > sites/apps.txt
+            bench setup requirements --python emirait_uae_einvoice
+            bench new-site test.local --admin-password admin --db-root-password root --mariadb-user-host-login-scope="%" \
+              --install-app erpnext --install-app emirait_uae_einvoice
+            bench --site test.local set-config allow_tests true'
+
+      - name: Run the tests
+        run: docker exec bench bench --site test.local run-tests --app emirait_uae_einvoice

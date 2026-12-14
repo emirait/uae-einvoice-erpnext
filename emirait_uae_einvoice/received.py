@@ -79,7 +79,8 @@ def import_one(client, company, uuid):
 		frappe.log_error(title="UAE e-invoice received: {0}".format(uuid), message=frappe.get_traceback())
 		_log(uuid, company, locals().get("payload") or {}, status="Failed", error=cstr(e)[:1000])
 		ok = False
-	frappe.db.commit()
+	# Each document is its own unit of work: a later failure or timeout must not undo the ones already imported.
+	frappe.db.commit()  # nosemgrep
 	return ok
 
 

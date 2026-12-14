@@ -36,7 +36,7 @@ def _erpnext_version():
 
 
 @frappe.whitelist(methods=["POST"])
-def test_connection():
+def test_connection() -> dict:
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	client = get_client()
 	if not client.environment:
@@ -49,7 +49,7 @@ def test_connection():
 
 
 @frappe.whitelist(methods=["POST"])
-def register_trn(company):
+def register_trn(company: str) -> dict:
 	"""Registers the company's TRN with EmiraIT, so its invoices can be sent and its received e-invoices read."""
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	from emirait_uae_einvoice.sales_invoice import address_of, company_address_name
@@ -87,7 +87,7 @@ def register_trn(company):
 
 
 @frappe.whitelist(methods=["POST"])
-def import_now():
+def import_now() -> dict:
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	if not is_ready() or not frappe.get_cached_doc("UAE E-Invoicing Settings").receive_documents:
 		return {"ok": False, "message": _("Save an API key and turn on Import received e-invoices first.")}
